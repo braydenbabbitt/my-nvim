@@ -87,6 +87,7 @@ return {
       -- Group descriptions
       { "<leader>a", group = "AI/Assistant", icon = "󰚩" },
       { "<leader>al", group = "Switch AI CLI", icon = "" },
+      { "<leader>aT", group = "Tether", icon = "󰛢" },
       { "<leader>b", group = "Buffer", icon = "󰓩" },
       { "<leader>c", group = "Code", icon = "" },
       { "<leader>d", desc = "Blackhole Register Delete" },

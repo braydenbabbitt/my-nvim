@@ -182,6 +182,58 @@ describe("core.aicli", function()
       notify_mock.restore()
       file_io.restore()
     end)
+
+    it("should accept agent when available as executable in PATH", function()
+      local exec_mock = mock.mock_executable({ agent = true })
+      local file_io = mock.mock_file_io()
+
+      aicli = require("core.aicli")
+      local result = aicli.set_current_tool("agent")
+
+      assert.is_true(result)
+
+      exec_mock.restore()
+      file_io.restore()
+    end)
+
+    it("should accept agent when defined as interactive shell alias", function()
+      local exec_mock = mock.mock_executable({ agent = false })
+      local shell = (vim.o.shell and vim.o.shell ~= "") and vim.o.shell or (vim.env.SHELL or "sh")
+      local check_cmd =
+        string.format("%s -ic 'type agent >/dev/null 2>&1 && echo __AGENT_OK__'", vim.fn.shellescape(shell))
+      local system_mock = mock.mock_system({
+        [check_cmd] = "__AGENT_OK__\n",
+      })
+      local file_io = mock.mock_file_io()
+
+      aicli = require("core.aicli")
+      local result = aicli.set_current_tool("agent")
+
+      assert.is_true(result)
+      assert.are.equal(1, system_mock.call_count[check_cmd])
+
+      exec_mock.restore()
+      system_mock.restore()
+      file_io.restore()
+    end)
+
+    it("should fail agent check when not in PATH or interactive shell", function()
+      local exec_mock = mock.mock_executable({ agent = false })
+      local system_mock = mock.mock_system({})
+      local notify_mock = mock.mock_notify()
+      local file_io = mock.mock_file_io()
+
+      aicli = require("core.aicli")
+      local result = aicli.set_current_tool("agent")
+
+      assert.is_false(result)
+      helpers.assert.assert_notified(notify_mock.notifications, "not available", vim.log.levels.WARN)
+
+      exec_mock.restore()
+      system_mock.restore()
+      notify_mock.restore()
+      file_io.restore()
+    end)
   end)
 
   describe("get_terminal_command", function()
@@ -208,6 +260,22 @@ describe("core.aicli", function()
 
       local cmd = aicli.get_terminal_command()
       assert.are.equal("opencode", cmd)
+
+      exec_mock.restore()
+      file_io.restore()
+    end)
+
+    it("should return interactive shell command for agent", function()
+      local exec_mock = mock.mock_executable({ agent = true })
+      local file_io = mock.mock_file_io()
+      local shell = (vim.o.shell and vim.o.shell ~= "") and vim.o.shell or (vim.env.SHELL or "sh")
+      local expected_cmd = string.format("%s -ic agent", vim.fn.shellescape(shell))
+
+      aicli = require("core.aicli")
+      aicli.set_current_tool("agent")
+
+      local cmd = aicli.get_terminal_command()
+      assert.are.equal(expected_cmd, cmd)
 
       exec_mock.restore()
       file_io.restore()
@@ -258,7 +326,9 @@ describe("core.aicli", function()
         claude = false,
         gemini = true,
         gh = false,
+        agent = true,
       })
+      local system_mock = mock.mock_system({})
       local file_io = mock.mock_file_io()
 
       local ui_select_items = nil
@@ -270,16 +340,22 @@ describe("core.aicli", function()
       aicli.show_selection_menu()
 
       assert.is_not_nil(ui_select_items)
-      assert.are.equal(4, #ui_select_items)
+      assert.are.equal(6, #ui_select_items)
       assert.is_true(ui_select_items[1]:match("OpenCode") ~= nil)
-      assert.is_true(ui_select_items[2]:match("Claude") ~= nil)
+      assert.is_true(ui_select_items[2]:match("OpenCode Proxy") ~= nil)
+      assert.is_true(ui_select_items[3]:match("Claude") ~= nil)
+      assert.is_true(ui_select_items[4]:match("Gemini") ~= nil)
+      assert.is_true(ui_select_items[5]:match("GitHub Copilot") ~= nil)
+      assert.is_true(ui_select_items[6]:match("Agent") ~= nil)
 
       exec_mock.restore()
+      system_mock.restore()
       file_io.restore()
     end)
 
     it("should mark current tool with checkmark", function()
-      local exec_mock = mock.mock_executable({ opencode = true })
+      local exec_mock = mock.mock_executable({ opencode = true, agent = true })
+      local system_mock = mock.mock_system({})
       local file_io = mock.mock_file_io()
       file_io.files[state_file] = '{"selected_tool":"opencode"}'
 
@@ -294,6 +370,40 @@ describe("core.aicli", function()
       assert.is_true(ui_select_items[1]:match("✓") ~= nil)
 
       exec_mock.restore()
+      system_mock.restore()
+      file_io.restore()
+    end)
+
+    it("should allow selecting agent alias without prompting to install", function()
+      local exec_mock = mock.mock_executable({ agent = false })
+      local shell = (vim.o.shell and vim.o.shell ~= "") and vim.o.shell or (vim.env.SHELL or "sh")
+      local check_cmd =
+        string.format("%s -ic 'type agent >/dev/null 2>&1 && echo __AGENT_OK__'", vim.fn.shellescape(shell))
+      local system_mock = mock.mock_system({
+        [check_cmd] = "__AGENT_OK__\n",
+      })
+      local file_io = mock.mock_file_io()
+
+      local confirm_called = false
+      local original_confirm = vim.fn.confirm
+      vim.fn.confirm = function()
+        confirm_called = true
+        return 2
+      end
+
+      vim.ui.select = function(items, opts, on_choice)
+        on_choice(items[6], 6)
+      end
+
+      aicli = require("core.aicli")
+      aicli.show_selection_menu()
+
+      assert.is_false(confirm_called)
+      assert.are.equal("agent", aicli.get_current_tool())
+
+      vim.fn.confirm = original_confirm
+      exec_mock.restore()
+      system_mock.restore()
       file_io.restore()
     end)
   end)

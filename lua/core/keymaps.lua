@@ -137,6 +137,10 @@ vim.keymap.set("n", "<leader>alp", function()
   aicli.set_current_tool("opencode-proxy")
 end, { desc = "Switch to opencode proxy" })
 
+vim.keymap.set("n", "<leader>ala", function()
+  aicli.set_current_tool("agent")
+end, { desc = "Switch to agent" })
+
 -- Terminal keymaps (use current selected tool)
 local function get_ai_terminal_name()
   return aicli.get_terminal_command()

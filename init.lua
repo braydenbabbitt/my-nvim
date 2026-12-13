@@ -28,6 +28,8 @@ vim.opt.rtp:prepend(lazypath)
 require("core.options") -- Must be loaded before keymaps/autocmds
 require("core.keymaps")
 require("core.autocmds")
+require("core.i18n_check") -- Registers :I18nCheck / :I18nExtract user commands
+require("core.godot_socket").autostart()
 
 -- Setup lazy.nvim
 require("lazy").setup({

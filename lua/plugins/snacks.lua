@@ -277,6 +277,18 @@ return {
             end
           end,
         }):map("<leader>uF")
+        local godot_socket = require("core.godot_socket")
+        Snacks.toggle.new({
+          name = "Godot Editor Socket",
+          get = godot_socket.is_active,
+          set = function(state)
+            if state then
+              godot_socket.start()
+            else
+              godot_socket.stop()
+            end
+          end,
+        }):map("<leader>uG")
       end,
     })
   end,

@@ -3,6 +3,17 @@
 
 local M = {}
 
+-- Resolve user's configured shell for interactive alias detection and execution
+local function get_shell()
+  if vim.o.shell and vim.o.shell ~= "" then
+    return vim.o.shell
+  end
+  if vim.env.SHELL and vim.env.SHELL ~= "" then
+    return vim.env.SHELL
+  end
+  return "sh"
+end
+
 -- CLI Tools Registry
 -- Each tool definition includes metadata, installation info, and detection logic
 local CLI_TOOLS = {
@@ -64,6 +75,27 @@ local CLI_TOOLS = {
     install_cmd = "gh extension install github/gh-copilot",
     terminal_cmd = "gh copilot",
     description = "GitHub's Copilot assistant",
+  },
+  agent = {
+    name = "Agent",
+    display_name = "Agent",
+    executable = "agent",
+    install_check = function()
+      if vim.fn.executable("agent") == 1 then
+        return true
+      end
+      local check_cmd = string.format(
+        "%s -ic 'type agent >/dev/null 2>&1 && echo __AGENT_OK__'",
+        vim.fn.shellescape(get_shell())
+      )
+      local output = vim.fn.system(check_cmd)
+      if output:match("__AGENT_OK__") then
+        return true
+      end
+      return false, "'agent' command/alias is not available in PATH or interactive shell"
+    end,
+    description = "Active AI CLI via 'agent' shell command/alias",
+    terminal_cmd = string.format("%s -ic agent", vim.fn.shellescape(get_shell())),
   },
 }
 
@@ -277,7 +309,7 @@ end
 -- Displays all tools with installation status (✓/✗)
 function M.show_selection_menu()
   -- Define a consistent order for tools
-  local tool_order = { "opencode", "opencode-proxy", "claude", "gemini", "copilot" }
+  local tool_order = { "opencode", "opencode-proxy", "claude", "gemini", "copilot", "agent" }
 
   local items = {}
   local tool_ids = {}
